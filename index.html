@@ -226,6 +226,7 @@ async function showBattery() {
 
 $('connect').onclick = async () => {
   if (!navigator.hid) return status('This browser has no WebHID. Use Chrome or Edge.', true);
+  if (!window.Hidpp) return status('This copy of the page is old or incomplete. Delete it and download index.html again.', true);
   try {
     const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x046d, usagePage: 0xff00 }] });
     // Windows splits the device into one entry per HID collection: we need the one that takes long (0x11) reports.
