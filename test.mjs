@@ -1,6 +1,8 @@
 // Run: node test.mjs — checks the HID++ logic against a simulated mouse (no hardware needed).
 import assert from 'node:assert/strict';
-await import('./mouse.js');
+import { readFileSync } from 'node:fs';
+// The protocol code lives inline in index.html so the page is a single file.
+new Function(readFileSync(new URL('index.html', import.meta.url), 'utf8').match(/<script id="hidpp">([\s\S]*?)<\/script>/)[1])();
 const { Mouse, crc16, voltsToPercent } = globalThis.Hidpp;
 
 const SIZE = 255; // not a multiple of 16, to exercise the tail read/write
