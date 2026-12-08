@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mouse Settings</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 30rem; margin: 3rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.3rem; }
+  fieldset { border: 1px solid #ccc; border-radius: 8px; margin: 1rem 0; }
+  label { display: flex; align-items: center; gap: .5rem; margin: .3rem 0; }
+  input[type=number] { width: 7rem; }
+  button { font: inherit; padding: .5rem 1rem; }
+  #status { min-height: 1.5em; }
+  .err { color: #b00020; }
+  @media (prefers-color-scheme: dark) { body { background: #161616; color: #ddd; } fieldset { border-color: #444; } }
+</style>
+</head>
+<body>
+<h1>Mouse Settings</h1>
+<p><button id="connect">Connect mouse</button></p>
+<p id="status" role="status"></p>
+
+<form id="settings" hidden>
+  <fieldset>
+    <legend>Polling rate</legend>
+    <select id="rate" aria-label="Polling rate">
+      <option value="125">125 Hz</option>
+      <option value="250">250 Hz</option>
+      <option value="500">500 Hz</option>
+      <option value="1000">1000 Hz</option>
+    </select>
+  </fieldset>
+  <fieldset id="dpi">
+    <legend>DPI levels (pick the active one; leave blank to disable)</legend>
+  </fieldset>
+  <button type="submit">Save to mouse</button>
+</form>
+
+<script src="mouse.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const status = (msg, err) => { $('status').textContent = msg; $('status').className = err ? 'err' : ''; };
+let mouse;
+
+// HERO 25K sensor range.
+for (let i = 0; i < 5; i++) {
+  $('dpi').insertAdjacentHTML('beforeend',
+    `<label><input type="radio" name="active" value="${i}" aria-label="Use level ${i + 1}">
+     Level ${i + 1} <input type="number" min="100" max="25600" step="50" aria-label="DPI level ${i + 1}"></label>`);
+}
+const dpiInputs = [...$('dpi').querySelectorAll('input[type=number]')];
+const radios = [...$('dpi').querySelectorAll('input[type=radio]')];
+
+async function showBattery() {
+  const b = await mouse.battery().catch(() => null);
+  if (b) status(`Connected. Battery ${b.mv ? '~' : ''}${b.percent}%${b.charging ? ' (charging)' : ''}`);
+}
+
+$('connect').onclick = async () => {
+  if (!navigator.hid) return status('This browser has no WebHID. Use Chrome or Edge.', true);
+  try {
+    const devices = await navigator.hid.requestDevice({ filters: [{ vendorId: 0x046d, usagePage: 0xff00 }] });
+    // Windows splits the device into one entry per HID collection: we need the one that takes long (0x11) reports.
+    const hid = devices.find((d) => d.collections.some((c) => c.outputReports?.some((r) => r.reportId === 0x11)));
+    if (!hid) return status('No Logitech receiver or mouse selected.', true);
+    status('Reading settings…');
+    mouse = new Hidpp.Mouse(hid);
+    await mouse.connect();
+    const s = await mouse.load();
+    $('rate').value = s.reportRate;
+    s.dpi.forEach((v, i) => (dpiInputs[i].value = v || ''));
+    radios[s.activeDpi]?.click();
+    $('settings').hidden = false;
+    await showBattery();
+  } catch (e) {
+    status(e.message, true);
+  }
+};
+
+$('settings').onsubmit = async (e) => {
+  e.preventDefault();
+  const dpi = dpiInputs.map((i) => Math.round((+i.value || 0) / 50) * 50);
+  if (dpi.some((v) => v && (v < 100 || v > 25600))) return status('DPI must be between 100 and 25600.', true);
+  const activeDpi = radios.findIndex((r) => r.checked);
+  if (!dpi[activeDpi]) return status('The active DPI level needs a value.', true);
+  try {
+    status('Saving…');
+    await mouse.save({ reportRate: +$('rate').value, dpi, activeDpi });
+    status('Saved to the mouse. It keeps these settings without any app running.');
+  } catch (e) {
+    status(e.message, true);
+  }
+};
+</script>
+</body>
+</html>
