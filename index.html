@@ -2,42 +2,448 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Mouse Settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Featherweight · Mouse Settings</title>
 <style>
-  body { font: 15px/1.5 system-ui, sans-serif; max-width: 30rem; margin: 3rem auto; padding: 0 1rem; color: #222; }
-  h1 { font-size: 1.3rem; }
-  fieldset { border: 1px solid #ccc; border-radius: 8px; margin: 1rem 0; }
-  label { display: flex; align-items: center; gap: .5rem; margin: .3rem 0; }
-  input[type=number] { width: 7rem; }
-  button { font: inherit; padding: .5rem 1rem; }
-  #status { min-height: 1.5em; }
-  .err { color: #b00020; }
-  @media (prefers-color-scheme: dark) { body { background: #161616; color: #ddd; } fieldset { border-color: #444; } }
+  /* ---------- Design tokens: every color, size, radius, shadow and timing lives here ---------- */
+  :root {
+    color-scheme: light dark;
+
+    --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-num: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --step--1: .8125rem;
+    --step-0: 1rem;
+    --step-1: 1.25rem;
+    --step-2: 1.625rem;
+    --step-3: clamp(1.9rem, 3.2vw + 1rem, 2.75rem);
+
+    --space-1: .25rem;
+    --space-2: .5rem;
+    --space-3: .75rem;
+    --space-4: 1rem;
+    --space-5: 1.5rem;
+    --space-6: 2rem;
+    --space-7: 3rem;
+
+    --radius-s: 10px;
+    --radius-m: 16px;
+    --radius-l: 24px;
+    --radius-pill: 999px;
+
+    --dur-fast: 140ms;
+    --dur: 260ms;
+    --dur-slow: 700ms;
+    --ease-out: cubic-bezier(.2, .8, .2, 1);
+    --ease-spring: cubic-bezier(.34, 1.56, .64, 1);
+
+    /* Light theme */
+    --bg: #f3f4ef;
+    --grid: rgb(20 23 26 / .07);
+    --surface: #ffffff;
+    --surface-2: #eceee7;
+    --border: #d7dbd0;
+    --text: #14171a;
+    --text-dim: #565d66;
+    --accent: #c8f031;
+    --accent-ink: #14171a;
+    --accent-text: #456300;
+    --danger: #b3261e;
+    --focus: #456300;
+    --shadow-1: 0 1px 2px rgb(20 23 26 / .06), 0 12px 32px -16px rgb(20 23 26 / .25);
+    --shadow-2: 0 2px 4px rgb(20 23 26 / .06), 0 24px 48px -20px rgb(20 23 26 / .35);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d0f12;
+      --grid: rgb(236 239 243 / .06);
+      --surface: #15181d;
+      --surface-2: #1d2127;
+      --border: #2a3038;
+      --text: #eceff3;
+      --text-dim: #9ba4af;
+      --accent-text: #c8f031;
+      --danger: #ff7a72;
+      --focus: #c8f031;
+      --shadow-1: 0 1px 2px rgb(0 0 0 / .4), 0 16px 40px -18px rgb(0 0 0 / .7);
+      --shadow-2: 0 2px 4px rgb(0 0 0 / .4), 0 28px 60px -20px rgb(0 0 0 / .8);
+    }
+  }
+
+  :root {
+    --glow: color-mix(in srgb, var(--accent) 45%, transparent);
+    --tint-accent: color-mix(in srgb, var(--accent) 14%, var(--surface));
+    --tint-danger: color-mix(in srgb, var(--danger) 12%, var(--surface));
+  }
+
+  /* ---------- Base ---------- */
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font: 400 var(--step-0)/1.55 var(--font-ui);
+    color: var(--text);
+    background:
+      radial-gradient(60rem 28rem at 50% -12rem, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+      radial-gradient(var(--grid) 1px, transparent 1.5px) 0 0 / 22px 22px,
+      var(--bg);
+    background-attachment: fixed;
+  }
+  h1, h2 { margin: 0; line-height: 1.1; letter-spacing: -.02em; }
+  p { margin: 0; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  .app {
+    width: min(100%, 47rem);
+    margin: 0 auto;
+    padding: var(--space-5) clamp(var(--space-4), 4vw, var(--space-6)) var(--space-7);
+    display: grid;
+    gap: var(--space-5);
+  }
+
+  /* ---------- Top bar ---------- */
+  .topbar { display: flex; align-items: center; gap: var(--space-2); animation: rise var(--dur-slow) var(--ease-out) both; }
+  .logo { width: 28px; height: 28px; color: var(--accent-ink); background: var(--accent); border-radius: var(--radius-s); padding: 5px; }
+  .wordmark { font-weight: 800; font-size: var(--step-1); letter-spacing: -.03em; }
+  .badge {
+    margin-left: auto;
+    font: 600 var(--step--1)/1 var(--font-num);
+    color: var(--text-dim);
+    padding: var(--space-1) var(--space-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+  }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-l);
+    box-shadow: var(--shadow-1);
+    padding: clamp(var(--space-5), 4vw, var(--space-6));
+  }
+
+  /* ---------- Hero (empty state) ---------- */
+  .hero {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    gap: var(--space-6);
+    animation: rise var(--dur-slow) var(--ease-out) 80ms both;
+    transition: padding var(--dur) var(--ease-out), gap var(--dur) var(--ease-out);
+  }
+  .hero-art { width: 132px; height: auto; animation: float 5s ease-in-out infinite; transition: width var(--dur) var(--ease-out); }
+  .hero-art .shell { fill: var(--surface-2); stroke: var(--border); stroke-width: 2; }
+  .hero-art .seam { fill: none; stroke: var(--border); stroke-width: 2; }
+  .hero-art .wheel { fill: var(--bg); stroke: var(--border); stroke-width: 2; }
+  .hero-art .ridges { stroke: var(--text-dim); stroke-width: 2; stroke-linecap: round; animation: scroll 1.6s linear infinite; }
+  .hero-art .trace {
+    fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round;
+    stroke-dasharray: 60 440;
+    filter: drop-shadow(0 0 6px var(--glow));
+    animation: trace 3.2s linear infinite;
+  }
+  .hero-copy { display: grid; gap: var(--space-3); justify-items: start; }
+  .hero h1 { font-size: var(--step-3); font-weight: 800; }
+  .hero h1 em { font-style: normal; color: var(--accent-text); }
+  .lede { color: var(--text-dim); max-width: 34ch; }
+  .tip { font-size: var(--step--1); color: var(--text-dim); }
+  .tip strong { color: var(--text); }
+
+  /* Connected: the hero steps back so the settings lead */
+  .connected .hero { padding-block: var(--space-4); gap: var(--space-4); box-shadow: none; }
+  .connected .hero-art { width: 44px; animation: none; }
+  .connected .hero h1 { font-size: var(--step-1); }
+  .connected .lede, .connected .tip { display: none; }
+  .connected .hero-copy { grid-template-columns: 1fr auto; align-items: center; justify-items: stretch; width: 100%; }
+
+  /* ---------- Buttons ---------- */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+    min-height: 48px;
+    padding: 0 var(--space-5);
+    font: 700 var(--step-0)/1 var(--font-ui);
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    cursor: pointer;
+    transition: transform var(--dur-fast) var(--ease-out), box-shadow var(--dur) var(--ease-out), background-color var(--dur) var(--ease-out);
+  }
+  .btn:hover { transform: translateY(-2px); box-shadow: var(--shadow-1); }
+  .btn:active { transform: translateY(0) scale(.97); }
+  .btn-primary {
+    color: var(--accent-ink);
+    background: var(--accent);
+    border-color: transparent;
+    box-shadow: 0 10px 28px -12px var(--glow);
+  }
+  .btn-primary:hover { box-shadow: 0 14px 36px -10px var(--glow), 0 0 0 4px color-mix(in srgb, var(--accent) 25%, transparent); }
+  .connected #connect { min-height: 40px; padding: 0 var(--space-4); font-size: var(--step--1); color: var(--text); background: var(--surface-2); border-color: var(--border); box-shadow: none; }
+  .btn[data-busy]::before {
+    content: ""; width: 1em; height: 1em; border-radius: 50%;
+    border: 2px solid currentColor; border-right-color: transparent;
+    animation: spin .7s linear infinite;
+  }
+
+  /* ---------- Status (loading / success / error) ---------- */
+  .status {
+    display: flex; align-items: center; gap: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    font-weight: 600;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    box-shadow: var(--shadow-1);
+    animation: rise var(--dur) var(--ease-out) both;
+  }
+  .status:empty { display: none; }
+  .status::before {
+    content: ""; flex: none; display: grid; place-items: center;
+    width: 26px; height: 26px; border-radius: 50%;
+    font: 800 var(--step--1)/1 var(--font-ui);
+  }
+  .status.busy::before { border: 3px solid var(--border); border-top-color: var(--accent-text); animation: spin .8s linear infinite; }
+  .status.ok { background: var(--tint-accent); }
+  .status.ok::before { content: "✓"; color: var(--accent-ink); background: var(--accent); animation: pop var(--dur-slow) var(--ease-spring) both; }
+  .status.err { color: var(--danger); background: var(--tint-danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); animation: rise var(--dur) var(--ease-out) both, shake 420ms var(--ease-out) 120ms; }
+  .status.err::before { content: "!"; color: var(--surface); background: var(--danger); }
+
+  /* ---------- Settings ---------- */
+  .settings {
+    display: grid; gap: var(--space-6);
+    box-shadow: var(--shadow-2);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+    animation: rise var(--dur-slow) var(--ease-out) both;
+  }
+  .settings[hidden] { display: none; }
+  .settings.flash { animation: saved 900ms var(--ease-out); }
+  .settings-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+  .settings-head h2 { font-size: var(--step-2); font-weight: 800; }
+
+  .battery {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-1) var(--space-3);
+    font: 700 var(--step--1)/1.6 var(--font-num);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    animation: pop var(--dur-slow) var(--ease-spring) both;
+  }
+  .battery[hidden] { display: none; }
+  .battery svg { width: 26px; height: 13px; }
+  .battery .cell { fill: none; stroke: currentColor; stroke-width: 1.5; }
+  .battery .tip-cap { fill: currentColor; }
+  .battery .level { fill: var(--accent-text); transform-box: fill-box; transform-origin: left; transform: scaleX(var(--level, 0)); transition: transform var(--dur-slow) var(--ease-out); }
+  .battery.low { color: var(--danger); }
+  .battery.low .level { fill: var(--danger); }
+
+  .group { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: var(--space-3); }
+  .group legend { padding: 0; margin-bottom: var(--space-3); font-weight: 800; font-size: var(--step-1); }
+  .hint { color: var(--text-dim); font-size: var(--step--1); margin-top: calc(-1 * var(--space-2)); }
+
+  /* Polling rate: segmented control with a sliding thumb */
+  .segmented {
+    position: relative;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding: var(--space-1);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+  }
+  .segmented::before {
+    content: ""; position: absolute; top: var(--space-1); bottom: var(--space-1); left: var(--space-1);
+    width: calc((100% - 2 * var(--space-1)) / 4);
+    background: var(--accent);
+    border-radius: var(--radius-pill);
+    box-shadow: 0 6px 18px -8px var(--glow);
+    transform: translateX(calc(var(--pos, 0) * 100%));
+    opacity: 0;
+    transition: transform var(--dur) var(--ease-spring), opacity var(--dur);
+  }
+  .segmented:has(:checked)::before { opacity: 1; }
+  .segmented:has([value="250"]:checked) { --pos: 1; }
+  .segmented:has([value="500"]:checked) { --pos: 2; }
+  .segmented:has([value="1000"]:checked) { --pos: 3; }
+  .seg { position: relative; cursor: pointer; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span {
+    display: block; text-align: center;
+    padding: var(--space-3) var(--space-1);
+    font: 700 var(--step-0)/1 var(--font-num);
+    white-space: nowrap;
+    color: var(--text-dim);
+    border-radius: var(--radius-pill);
+    transition: color var(--dur) var(--ease-out);
+  }
+  .seg span small { font: 600 var(--step--1) var(--font-ui); }
+  .seg:hover span { color: var(--text); }
+  .seg input:checked + span { color: var(--accent-ink); }
+  .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+  /* DPI levels: five selectable slots */
+  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-3); }
+  .slot {
+    position: relative;
+    display: grid; gap: var(--space-2); align-content: start;
+    padding: var(--space-3);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-m);
+    cursor: pointer;
+    animation: rise var(--dur-slow) var(--ease-out) calc(120ms + var(--i) * 60ms) both;
+    transition: border-color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out), transform var(--dur-fast) var(--ease-out), background-color var(--dur);
+  }
+  .slot:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent-text) 50%, var(--border)); }
+  .slot:has(input[type=radio]:checked) {
+    background: var(--tint-accent);
+    border-color: var(--accent-text);
+    box-shadow: 0 0 0 1px var(--accent-text), 0 12px 30px -14px var(--glow);
+  }
+  .slot:has(input[type=radio]:focus-visible) { outline: 2px solid var(--focus); outline-offset: 3px; }
+  .slot:has(input[type=number]:placeholder-shown) { background: transparent; border-style: dashed; }
+  .slot-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-1); }
+  .slot-name { font-size: var(--step--1); font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: .06em; }
+  .slot-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--border); transition: all var(--dur) var(--ease-spring); }
+  .slot:has(input[type=radio]:checked) .slot-dot { background: var(--accent); border-color: var(--accent-text); transform: scale(1.25); box-shadow: 0 0 10px var(--glow); }
+  .slot input[type=number] {
+    width: 100%;
+    padding: var(--space-2) var(--space-2);
+    font: 700 var(--step-1)/1.2 var(--font-num);
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-s);
+    appearance: textfield;
+    transition: border-color var(--dur), box-shadow var(--dur);
+  }
+  .slot input[type=number]::-webkit-inner-spin-button,
+  .slot input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+  .slot input[type=number]::placeholder { color: var(--text-dim); font-weight: 600; }
+  .slot input[type=number]:hover { border-color: var(--text-dim); }
+  .slot input[type=number]:focus-visible { outline: none; border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent); }
+  .slot-bar { height: 4px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+  .slot-bar::after {
+    content: ""; display: block; height: 100%; width: 100%;
+    background: var(--accent-text);
+    transform-origin: left; transform: scaleX(var(--fill, 0));
+    transition: transform var(--dur) var(--ease-out);
+  }
+
+  .actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); flex-wrap: wrap; }
+  .actions p { color: var(--text-dim); font-size: var(--step--1); }
+
+  .footer { text-align: center; color: var(--text-dim); font-size: var(--step--1); }
+
+  /* ---------- Motion ---------- */
+  @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes pop { from { opacity: 0; transform: scale(.5); } }
+  @keyframes spin { to { transform: rotate(1turn); } }
+  @keyframes float { 50% { transform: translateY(-6px) rotate(-2deg); } }
+  @keyframes scroll { to { transform: translateY(8px); } }
+  @keyframes trace { to { stroke-dashoffset: -500; } }
+  @keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+  @keyframes saved {
+    30% { box-shadow: var(--shadow-2), 0 0 0 3px var(--accent), 0 0 48px -4px var(--glow); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 1ms !important;
+      animation-delay: 0ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+    }
+    .btn:hover, .slot:hover { transform: none; }
+  }
+
+  /* ---------- Small screens ---------- */
+  @media (max-width: 40rem) {
+    .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: var(--space-4); }
+    .hero-copy { justify-items: center; }
+    .hero-art { width: 104px; }
+    .hero .btn { width: 100%; }
+    .connected .hero { grid-template-columns: auto 1fr; text-align: left; }
+    .connected .hero .btn { width: auto; }
+    .seg span { font-size: var(--step--1); }
+    .slots { grid-template-columns: 1fr; }
+    .slot { grid-template-columns: 7rem 1fr; align-items: center; column-gap: var(--space-3); }
+    .slot-bar { grid-column: 1 / -1; }
+    .actions .btn { width: 100%; }
+  }
 </style>
 </head>
 <body>
-<h1>Mouse Settings <small>v4</small></h1>
-<p><button id="connect">Connect mouse</button></p>
-<p id="status" role="status"></p>
+<main class="app">
+  <header class="topbar">
+    <svg class="logo" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M20 4C11 4 6 9 5 18"/><path d="M20 4c0 8-5 13-13 13"/><path d="M5 18l-2 3"/><path d="M10 13l5-5"/>
+    </svg>
+    <span class="wordmark">Featherweight</span>
+    <span class="badge" title="Page version">v5</span>
+  </header>
 
-<form id="settings" hidden>
-  <fieldset>
-    <legend>Polling rate</legend>
-    <select id="rate" aria-label="Polling rate">
-      <option value="125">125 Hz</option>
-      <option value="250">250 Hz</option>
-      <option value="500">500 Hz</option>
-      <option value="1000">1000 Hz</option>
-    </select>
-  </fieldset>
-  <fieldset id="dpi">
-    <legend>DPI levels (pick the active one; leave blank to disable)</legend>
-  </fieldset>
-  <button type="submit">Save to mouse</button>
-</form>
+  <section class="hero card" aria-labelledby="hero-title">
+    <svg class="hero-art" viewBox="0 0 120 180" aria-hidden="true">
+      <path class="shell" d="M60 8C28 8 14 36 14 76v42c0 32 20 54 46 54s46-22 46-54V76C106 36 92 8 60 8Z"/>
+      <path class="seam" d="M60 8v64M14 74q46 12 92 0"/>
+      <rect class="wheel" x="52" y="24" width="16" height="32" rx="8"/>
+      <svg x="52" y="24" width="16" height="32"><g class="ridges"><path d="M5 -4h6M5 4h6M5 12h6M5 20h6M5 28h6M5 36h6"/></g></svg>
+      <path class="trace" pathLength="500" d="M60 8C28 8 14 36 14 76v42c0 32 20 54 46 54s46-22 46-54V76C106 36 92 8 60 8Z"/>
+    </svg>
+    <div class="hero-copy">
+      <h1 id="hero-title">Dial in your <em>mouse</em>.</h1>
+      <p class="lede">DPI and polling rate, saved straight into the mouse. No background app, no account, no bloat.</p>
+      <button id="connect" class="btn btn-primary" type="button">Connect mouse</button>
+      <p class="tip"><strong>Tip:</strong> quit G Hub first. It holds onto the mouse.</p>
+    </div>
+  </section>
+
+  <p id="status" class="status" role="status"></p>
+
+  <form id="settings" class="settings card" hidden>
+    <div class="settings-head">
+      <h2>Tuning</h2>
+      <span class="battery" id="battery" hidden>
+        <svg viewBox="0 0 26 13" aria-hidden="true">
+          <rect class="cell" x=".75" y=".75" width="21.5" height="11.5" rx="3"/>
+          <rect class="tip-cap" x="23" y="4" width="2.5" height="5" rx="1"/>
+          <rect class="level" x="3" y="3" width="17" height="7" rx="1.5"/>
+        </svg>
+        <span id="battery-text"></span>
+      </span>
+    </div>
+
+    <fieldset class="group">
+      <legend>Polling rate</legend>
+      <p class="hint">Higher is smoother. Lower saves a little battery.</p>
+      <div class="segmented">
+        <label class="seg"><input type="radio" name="rate" value="125"><span>125 <small>Hz</small></span></label>
+        <label class="seg"><input type="radio" name="rate" value="250"><span>250 <small>Hz</small></span></label>
+        <label class="seg"><input type="radio" name="rate" value="500"><span>500 <small>Hz</small></span></label>
+        <label class="seg"><input type="radio" name="rate" value="1000"><span>1000 <small>Hz</small></span></label>
+      </div>
+    </fieldset>
+
+    <fieldset class="group" id="dpi">
+      <legend>DPI levels</legend>
+      <p class="hint">Pick the active level. Leave one blank to switch it off.</p>
+      <div class="slots" id="slots"></div>
+    </fieldset>
+
+    <div class="actions">
+      <p>Saved in the mouse's own memory.</p>
+      <button type="submit" class="btn btn-primary">Save to mouse</button>
+    </div>
+  </form>
+
+  <footer class="footer">Runs entirely in your browser · talks to the mouse over WebHID</footer>
+</main>
 
 <script>
-window.onerror = (msg, src, line) => { const el = document.getElementById('status'); el.textContent = `Script error: ${msg} (line ${line})`; el.className = 'err'; };
+window.onerror = (msg, src, line) => { const el = document.getElementById('status'); el.textContent = `Script error: ${msg} (line ${line})`; el.className = 'status err'; };
 </script>
 <script id="hidpp">
 // HID++ 2.0 over WebHID for Logitech G mice, written for the G Pro X Superlight.
@@ -210,21 +616,48 @@ globalThis.Hidpp = { Mouse, crc16, voltsToPercent };
 </script>
 <script>
 const $ = (id) => document.getElementById(id);
-const status = (msg, err) => { $('status').textContent = msg; $('status').className = err ? 'err' : ''; };
+// kind: true or 'err' = error, 'busy' = working, 'ok' = done. Restarting the animation makes each new message land visibly.
+const status = (msg, kind) => {
+  const el = $('status');
+  el.textContent = msg;
+  el.className = `status ${kind === true ? 'err' : kind || ''}`;
+  el.style.animation = 'none';
+  void el.offsetWidth;
+  el.style.animation = '';
+};
+const busy = (btn, on) => btn.toggleAttribute('data-busy', on);
 let mouse;
 
 // HERO 25K sensor range.
 for (let i = 0; i < 5; i++) {
-  $('dpi').insertAdjacentHTML('beforeend',
-    `<label><input type="radio" name="active" value="${i}" aria-label="Use level ${i + 1}">
-     Level ${i + 1} <input type="number" min="100" max="25600" step="50" aria-label="DPI level ${i + 1}"></label>`);
+  $('slots').insertAdjacentHTML('beforeend',
+    `<label class="slot" style="--i:${i}">
+       <input class="visually-hidden" type="radio" name="active" value="${i}" aria-label="Use level ${i + 1}">
+       <span class="slot-head"><span class="slot-name">Level ${i + 1}</span><span class="slot-dot" aria-hidden="true"></span></span>
+       <input type="number" min="100" max="25600" step="50" placeholder="Off" aria-label="DPI level ${i + 1}">
+       <span class="slot-bar" aria-hidden="true"></span>
+     </label>`);
 }
 const dpiInputs = [...$('dpi').querySelectorAll('input[type=number]')];
 const radios = [...$('dpi').querySelectorAll('input[type=radio]')];
+const rate = $('settings').elements.rate;
+
+// Purely visual: fill each slot's bar on a log scale from 100 to 25600 DPI.
+const paint = (input) => {
+  const v = Math.min(25600, Math.max(0, +input.value || 0));
+  input.parentElement.style.setProperty('--fill', v < 100 ? 0 : Math.log(v / 100) / Math.log(256));
+};
+$('dpi').addEventListener('input', (e) => e.target.type === 'number' && paint(e.target));
 
 async function showBattery() {
   const b = await mouse.battery().catch(() => null);
-  if (b) status(`Connected. Battery ${b.mv ? '~' : ''}${b.percent}%${b.charging ? ' (charging)' : ''}`);
+  if (!b) return status('Connected.', 'ok');
+  const text = `${b.mv ? '~' : ''}${b.percent}%${b.charging ? ' ⚡' : ''}`;
+  $('battery-text').textContent = text;
+  $('battery').style.setProperty('--level', b.percent / 100);
+  $('battery').classList.toggle('low', b.percent <= 15 && !b.charging);
+  $('battery').hidden = false;
+  status(`Connected. Battery ${b.mv ? '~' : ''}${b.percent}%${b.charging ? ' (charging)' : ''}`, 'ok');
 }
 
 $('connect').onclick = async () => {
@@ -235,17 +668,23 @@ $('connect').onclick = async () => {
     // Windows splits the device into one entry per HID collection: we need the one that takes long (0x11) reports.
     const hid = devices.find((d) => d.collections.some((c) => c.outputReports?.some((r) => r.reportId === 0x11)));
     if (!hid) return status('No Logitech receiver or mouse selected.', true);
-    status('Reading settings…');
+    status('Reading settings…', 'busy');
+    busy($('connect'), true);
     mouse = new Hidpp.Mouse(hid);
     await mouse.connect();
     const s = await mouse.load();
-    $('rate').value = s.reportRate;
+    rate.value = s.reportRate;
     s.dpi.forEach((v, i) => (dpiInputs[i].value = v || ''));
+    dpiInputs.forEach(paint);
     radios[s.activeDpi]?.click();
     $('settings').hidden = false;
+    document.body.classList.add('connected');
+    $('connect').textContent = 'Reconnect';
     await showBattery();
   } catch (e) {
     status(e.message, true);
+  } finally {
+    busy($('connect'), false);
   }
 };
 
@@ -255,12 +694,19 @@ $('settings').onsubmit = async (e) => {
   if (dpi.some((v) => v && (v < 100 || v > 25600))) return status('DPI must be between 100 and 25600.', true);
   const activeDpi = radios.findIndex((r) => r.checked);
   if (!dpi[activeDpi]) return status('The active DPI level needs a value.', true);
+  const button = $('settings').querySelector('[type=submit]');
   try {
-    status('Saving…');
-    await mouse.save({ reportRate: +$('rate').value, dpi, activeDpi });
-    status('Saved to the mouse. It keeps these settings without any app running.');
+    status('Saving…', 'busy');
+    busy(button, true);
+    await mouse.save({ reportRate: +rate.value, dpi, activeDpi });
+    status('Saved to the mouse. It keeps these settings without any app running.', 'ok');
+    $('settings').classList.remove('flash');
+    void $('settings').offsetWidth;
+    $('settings').classList.add('flash');
   } catch (e) {
     status(e.message, true);
+  } finally {
+    busy(button, false);
   }
 };
 </script>

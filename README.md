@@ -1,4 +1,4 @@
-# Mouse Settings
+# Featherweight
 
 A small G Hub replacement for the Logitech G Pro X Superlight. It sets the polling rate and DPI levels and shows the battery level. Settings are saved in the mouse's own memory, so nothing needs to keep running afterwards.
 
